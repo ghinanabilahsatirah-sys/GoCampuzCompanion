@@ -1,5 +1,6 @@
 import type { Express } from "express";
 import { createServer, type Server } from "http";
+import { WebSocketServer, WebSocket } from "ws";
 import { storage } from "./storage";
 import { 
   insertUserScheduleSchema, 
@@ -202,6 +203,64 @@ export async function registerRoutes(
       res.status(500).json({ error: "Failed to update profile" });
     }
   });
+
+  const wss = new WebSocketServer({ server: httpServer, path: "/ws/tracking" });
+  
+  const clients = new Set<WebSocket>();
+
+  wss.on("connection", (ws) => {
+    clients.add(ws);
+    console.log("WebSocket client connected");
+
+    ws.on("close", () => {
+      clients.delete(ws);
+      console.log("WebSocket client disconnected");
+    });
+  });
+
+  function broadcastBusLocations() {
+    storage.getAllBuses().then((buses) => {
+      const activeBuses = buses.filter(b => b.latitude && b.longitude);
+      const message = JSON.stringify({
+        type: "bus_locations",
+        data: activeBuses.map(b => ({
+          id: b.id,
+          code: b.code,
+          latitude: b.latitude,
+          longitude: b.longitude,
+          status: b.status,
+          currentRoute: b.currentRoute,
+          lastLocationUpdate: b.lastLocationUpdate,
+        })),
+      });
+
+      clients.forEach((client) => {
+        if (client.readyState === WebSocket.OPEN) {
+          client.send(message);
+        }
+      });
+    });
+  }
+
+  async function simulateBusMovement() {
+    const buses = await storage.getAllBuses();
+    const activeBuses = buses.filter(b => b.status === "en-route" && b.latitude && b.longitude);
+
+    for (const bus of activeBuses) {
+      const deltaLat = (Math.random() - 0.5) * 0.001;
+      const deltaLng = (Math.random() - 0.5) * 0.001;
+      
+      await storage.updateBus(bus.id, {
+        latitude: (bus.latitude || 0) + deltaLat,
+        longitude: (bus.longitude || 0) + deltaLng,
+        lastLocationUpdate: new Date(),
+      });
+    }
+
+    broadcastBusLocations();
+  }
+
+  setInterval(simulateBusMovement, 5000);
 
   return httpServer;
 }

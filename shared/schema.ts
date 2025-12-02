@@ -1,5 +1,5 @@
 import { sql } from "drizzle-orm";
-import { pgTable, text, varchar, boolean, integer, timestamp } from "drizzle-orm/pg-core";
+import { pgTable, text, varchar, boolean, integer, timestamp, doublePrecision } from "drizzle-orm/pg-core";
 import { createInsertSchema } from "drizzle-zod";
 import { z } from "zod";
 
@@ -21,6 +21,9 @@ export const buses = pgTable("buses", {
   isAvailable: boolean("is_available").notNull().default(true),
   status: text("status").notNull().default("available"),
   currentRoute: text("current_route"),
+  latitude: doublePrecision("latitude"),
+  longitude: doublePrecision("longitude"),
+  lastLocationUpdate: timestamp("last_location_update"),
 });
 
 export const busSchedules = pgTable("bus_schedules", {

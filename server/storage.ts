@@ -6,8 +6,10 @@ import {
   type Feedback, type InsertFeedback,
   type AcademicEvent, type InsertAcademicEvent,
   type Contact, type InsertContact,
+  users, buses, busSchedules, userSchedules, feedbacks, academicEvents, contacts,
 } from "@shared/schema";
-import { randomUUID } from "crypto";
+import { db } from "./db";
+import { eq, desc } from "drizzle-orm";
 
 export interface IStorage {
   getUser(id: string): Promise<User | undefined>;
@@ -42,78 +44,194 @@ export interface IStorage {
   getAllContacts(): Promise<Contact[]>;
   getContact(id: string): Promise<Contact | undefined>;
   createContact(contact: InsertContact): Promise<Contact>;
+
+  seedDataIfEmpty(): Promise<void>;
 }
 
-export class MemStorage implements IStorage {
-  private users: Map<string, User>;
-  private buses: Map<string, Bus>;
-  private busSchedules: Map<string, BusSchedule>;
-  private userSchedules: Map<string, UserSchedule>;
-  private feedbacks: Map<string, Feedback>;
-  private academicEvents: Map<string, AcademicEvent>;
-  private contacts: Map<string, Contact>;
-
-  constructor() {
-    this.users = new Map();
-    this.buses = new Map();
-    this.busSchedules = new Map();
-    this.userSchedules = new Map();
-    this.feedbacks = new Map();
-    this.academicEvents = new Map();
-    this.contacts = new Map();
-
-    this.seedData();
+export class DatabaseStorage implements IStorage {
+  async getUser(id: string): Promise<User | undefined> {
+    const [user] = await db.select().from(users).where(eq(users.id, id));
+    return user || undefined;
   }
 
-  private seedData() {
-    const defaultUser: User = {
-      id: "current-user",
+  async getUserByUsername(username: string): Promise<User | undefined> {
+    const [user] = await db.select().from(users).where(eq(users.username, username));
+    return user || undefined;
+  }
+
+  async createUser(insertUser: InsertUser): Promise<User> {
+    const [user] = await db.insert(users).values(insertUser).returning();
+    return user;
+  }
+
+  async updateUser(id: string, data: Partial<User>): Promise<User | undefined> {
+    const [user] = await db.update(users).set(data).where(eq(users.id, id)).returning();
+    return user || undefined;
+  }
+
+  async getAllBuses(): Promise<Bus[]> {
+    return db.select().from(buses);
+  }
+
+  async getBus(id: string): Promise<Bus | undefined> {
+    const [bus] = await db.select().from(buses).where(eq(buses.id, id));
+    return bus || undefined;
+  }
+
+  async createBus(insertBus: InsertBus): Promise<Bus> {
+    const [bus] = await db.insert(buses).values(insertBus).returning();
+    return bus;
+  }
+
+  async updateBus(id: string, data: Partial<Bus>): Promise<Bus | undefined> {
+    const [bus] = await db.update(buses).set(data).where(eq(buses.id, id)).returning();
+    return bus || undefined;
+  }
+
+  async getAllBusSchedules(dayOfWeek?: number): Promise<BusSchedule[]> {
+    if (dayOfWeek !== undefined) {
+      return db.select().from(busSchedules).where(eq(busSchedules.dayOfWeek, dayOfWeek));
+    }
+    return db.select().from(busSchedules);
+  }
+
+  async getBusSchedule(id: string): Promise<BusSchedule | undefined> {
+    const [schedule] = await db.select().from(busSchedules).where(eq(busSchedules.id, id));
+    return schedule || undefined;
+  }
+
+  async createBusSchedule(insertSchedule: InsertBusSchedule): Promise<BusSchedule> {
+    const [schedule] = await db.insert(busSchedules).values(insertSchedule).returning();
+    return schedule;
+  }
+
+  async getUserSchedules(userId?: string): Promise<UserSchedule[]> {
+    if (userId) {
+      return db.select().from(userSchedules).where(eq(userSchedules.userId, userId));
+    }
+    return db.select().from(userSchedules);
+  }
+
+  async getUserSchedule(id: string): Promise<UserSchedule | undefined> {
+    const [schedule] = await db.select().from(userSchedules).where(eq(userSchedules.id, id));
+    return schedule || undefined;
+  }
+
+  async createUserSchedule(insertSchedule: InsertUserSchedule): Promise<UserSchedule> {
+    const [schedule] = await db.insert(userSchedules).values(insertSchedule).returning();
+    return schedule;
+  }
+
+  async deleteUserSchedule(id: string): Promise<boolean> {
+    const result = await db.delete(userSchedules).where(eq(userSchedules.id, id)).returning();
+    return result.length > 0;
+  }
+
+  async getAllFeedbacks(userId?: string): Promise<Feedback[]> {
+    if (userId) {
+      return db.select().from(feedbacks).where(eq(feedbacks.userId, userId)).orderBy(desc(feedbacks.createdAt));
+    }
+    return db.select().from(feedbacks).orderBy(desc(feedbacks.createdAt));
+  }
+
+  async getFeedback(id: string): Promise<Feedback | undefined> {
+    const [feedback] = await db.select().from(feedbacks).where(eq(feedbacks.id, id));
+    return feedback || undefined;
+  }
+
+  async createFeedback(insertFeedback: InsertFeedback): Promise<Feedback> {
+    const [feedback] = await db.insert(feedbacks).values(insertFeedback).returning();
+    return feedback;
+  }
+
+  async updateFeedback(id: string, data: Partial<Feedback>): Promise<Feedback | undefined> {
+    const [feedback] = await db.update(feedbacks).set(data).where(eq(feedbacks.id, id)).returning();
+    return feedback || undefined;
+  }
+
+  async getAllAcademicEvents(): Promise<AcademicEvent[]> {
+    return db.select().from(academicEvents);
+  }
+
+  async getAcademicEvent(id: string): Promise<AcademicEvent | undefined> {
+    const [event] = await db.select().from(academicEvents).where(eq(academicEvents.id, id));
+    return event || undefined;
+  }
+
+  async createAcademicEvent(insertEvent: InsertAcademicEvent): Promise<AcademicEvent> {
+    const [event] = await db.insert(academicEvents).values(insertEvent).returning();
+    return event;
+  }
+
+  async updateAcademicEvent(id: string, data: Partial<AcademicEvent>): Promise<AcademicEvent | undefined> {
+    const [event] = await db.update(academicEvents).set(data).where(eq(academicEvents.id, id)).returning();
+    return event || undefined;
+  }
+
+  async getAllContacts(): Promise<Contact[]> {
+    return db.select().from(contacts);
+  }
+
+  async getContact(id: string): Promise<Contact | undefined> {
+    const [contact] = await db.select().from(contacts).where(eq(contacts.id, id));
+    return contact || undefined;
+  }
+
+  async createContact(insertContact: InsertContact): Promise<Contact> {
+    const [contact] = await db.insert(contacts).values(insertContact).returning();
+    return contact;
+  }
+
+  async seedDataIfEmpty(): Promise<void> {
+    const existingBuses = await db.select().from(buses);
+    if (existingBuses.length > 0) {
+      return;
+    }
+
+    const defaultUser = await this.createUser({
       username: "mahasiswa",
       password: "password123",
       fullName: "Ahmad Rizki",
       studentId: "2021123456",
       major: "Teknik Informatika",
       profilePhoto: null,
-    };
-    this.users.set(defaultUser.id, defaultUser);
+    });
 
-    const busIds: string[] = [];
     const busesData: InsertBus[] = [
-      { code: "GC-01", name: "Bus Kampus A", capacity: 45, isAvailable: true, status: "available", currentRoute: "Gerbang Utama - Kampus A" },
-      { code: "GC-02", name: "Bus Kampus B", capacity: 40, isAvailable: true, status: "en-route", currentRoute: "Asrama - Kampus B" },
-      { code: "GC-03", name: "Bus Ekspres", capacity: 35, isAvailable: true, status: "available", currentRoute: null },
-      { code: "GC-04", name: "Bus Shuttle", capacity: 50, isAvailable: false, status: "maintenance", currentRoute: null },
-      { code: "GC-05", name: "Bus Malam", capacity: 40, isAvailable: false, status: "off-duty", currentRoute: null },
-      { code: "GC-06", name: "Bus Antar Kampus", capacity: 45, isAvailable: false, status: "maintenance", currentRoute: null },
-      { code: "GC-07", name: "Bus Wisata", capacity: 55, isAvailable: false, status: "off-duty", currentRoute: null },
+      { code: "GC-01", name: "Bus Kampus A", capacity: 45, isAvailable: true, status: "available", currentRoute: "Gerbang Utama - Kampus A", latitude: -6.8915, longitude: 107.6107, lastLocationUpdate: new Date() },
+      { code: "GC-02", name: "Bus Kampus B", capacity: 40, isAvailable: true, status: "en-route", currentRoute: "Asrama - Kampus B", latitude: -6.8942, longitude: 107.6125, lastLocationUpdate: new Date() },
+      { code: "GC-03", name: "Bus Ekspres", capacity: 35, isAvailable: true, status: "available", currentRoute: null, latitude: -6.8890, longitude: 107.6080, lastLocationUpdate: new Date() },
+      { code: "GC-04", name: "Bus Shuttle", capacity: 50, isAvailable: false, status: "maintenance", currentRoute: null, latitude: null, longitude: null, lastLocationUpdate: null },
+      { code: "GC-05", name: "Bus Malam", capacity: 40, isAvailable: false, status: "off-duty", currentRoute: null, latitude: null, longitude: null, lastLocationUpdate: null },
+      { code: "GC-06", name: "Bus Antar Kampus", capacity: 45, isAvailable: false, status: "maintenance", currentRoute: null, latitude: null, longitude: null, lastLocationUpdate: null },
+      { code: "GC-07", name: "Bus Wisata", capacity: 55, isAvailable: false, status: "off-duty", currentRoute: null, latitude: null, longitude: null, lastLocationUpdate: null },
     ];
 
-    busesData.forEach((bus) => {
-      const id = randomUUID();
-      busIds.push(id);
-      this.buses.set(id, { ...bus, id });
-    });
+    const createdBuses: Bus[] = [];
+    for (const bus of busesData) {
+      const created = await this.createBus(bus);
+      createdBuses.push(created);
+    }
 
     const today = new Date().getDay();
     const schedulesData: InsertBusSchedule[] = [
-      { busId: busIds[0], departureTime: "06:00", arrivalTime: "06:30", route: "Gerbang Utama - Kampus A", dayOfWeek: today },
-      { busId: busIds[0], departureTime: "07:00", arrivalTime: "07:30", route: "Gerbang Utama - Kampus A", dayOfWeek: today },
-      { busId: busIds[1], departureTime: "07:30", arrivalTime: "08:00", route: "Asrama - Kampus B", dayOfWeek: today },
-      { busId: busIds[0], departureTime: "08:00", arrivalTime: "08:30", route: "Kampus A - Kampus B", dayOfWeek: today },
-      { busId: busIds[2], departureTime: "09:00", arrivalTime: "09:20", route: "Stasiun - Kampus A (Ekspres)", dayOfWeek: today },
-      { busId: busIds[1], departureTime: "10:00", arrivalTime: "10:30", route: "Kampus B - Perpustakaan", dayOfWeek: today },
-      { busId: busIds[0], departureTime: "12:00", arrivalTime: "12:30", route: "Kampus A - Kantin Pusat", dayOfWeek: today },
-      { busId: busIds[2], departureTime: "13:00", arrivalTime: "13:20", route: "Kampus A - Stasiun (Ekspres)", dayOfWeek: today },
-      { busId: busIds[1], departureTime: "14:00", arrivalTime: "14:30", route: "Kampus B - Asrama", dayOfWeek: today },
-      { busId: busIds[0], departureTime: "16:00", arrivalTime: "16:30", route: "Kampus A - Gerbang Utama", dayOfWeek: today },
-      { busId: busIds[1], departureTime: "17:00", arrivalTime: "17:30", route: "Kampus B - Terminal", dayOfWeek: today },
-      { busId: busIds[2], departureTime: "18:00", arrivalTime: "18:20", route: "Stasiun - Asrama (Ekspres)", dayOfWeek: today },
+      { busId: createdBuses[0].id, departureTime: "06:00", arrivalTime: "06:30", route: "Gerbang Utama - Kampus A", dayOfWeek: today },
+      { busId: createdBuses[0].id, departureTime: "07:00", arrivalTime: "07:30", route: "Gerbang Utama - Kampus A", dayOfWeek: today },
+      { busId: createdBuses[1].id, departureTime: "07:30", arrivalTime: "08:00", route: "Asrama - Kampus B", dayOfWeek: today },
+      { busId: createdBuses[0].id, departureTime: "08:00", arrivalTime: "08:30", route: "Kampus A - Kampus B", dayOfWeek: today },
+      { busId: createdBuses[2].id, departureTime: "09:00", arrivalTime: "09:20", route: "Stasiun - Kampus A (Ekspres)", dayOfWeek: today },
+      { busId: createdBuses[1].id, departureTime: "10:00", arrivalTime: "10:30", route: "Kampus B - Perpustakaan", dayOfWeek: today },
+      { busId: createdBuses[0].id, departureTime: "12:00", arrivalTime: "12:30", route: "Kampus A - Kantin Pusat", dayOfWeek: today },
+      { busId: createdBuses[2].id, departureTime: "13:00", arrivalTime: "13:20", route: "Kampus A - Stasiun (Ekspres)", dayOfWeek: today },
+      { busId: createdBuses[1].id, departureTime: "14:00", arrivalTime: "14:30", route: "Kampus B - Asrama", dayOfWeek: today },
+      { busId: createdBuses[0].id, departureTime: "16:00", arrivalTime: "16:30", route: "Kampus A - Gerbang Utama", dayOfWeek: today },
+      { busId: createdBuses[1].id, departureTime: "17:00", arrivalTime: "17:30", route: "Kampus B - Terminal", dayOfWeek: today },
+      { busId: createdBuses[2].id, departureTime: "18:00", arrivalTime: "18:20", route: "Stasiun - Asrama (Ekspres)", dayOfWeek: today },
     ];
 
-    schedulesData.forEach((schedule) => {
-      const id = randomUUID();
-      this.busSchedules.set(id, { ...schedule, id });
-    });
+    for (const schedule of schedulesData) {
+      await this.createBusSchedule(schedule);
+    }
 
     const contactsData: InsertContact[] = [
       { name: "Bapak Hendra Wijaya", role: "Kepala Unit Transportasi", phone: "0812-3456-7890", whatsapp: "6281234567890", isEmergency: false },
@@ -121,10 +239,9 @@ export class MemStorage implements IStorage {
       { name: "Security Post", role: "Keamanan 24 Jam", phone: "0811-1234-5678", whatsapp: "6281112345678", isEmergency: true },
     ];
 
-    contactsData.forEach((contact) => {
-      const id = randomUUID();
-      this.contacts.set(id, { ...contact, id });
-    });
+    for (const contact of contactsData) {
+      await this.createContact(contact);
+    }
 
     const eventsData: InsertAcademicEvent[] = [
       {
@@ -165,170 +282,12 @@ export class MemStorage implements IStorage {
       },
     ];
 
-    eventsData.forEach((event) => {
-      const id = randomUUID();
-      this.academicEvents.set(id, { ...event, id });
-    });
-  }
-
-  async getUser(id: string): Promise<User | undefined> {
-    return this.users.get(id);
-  }
-
-  async getUserByUsername(username: string): Promise<User | undefined> {
-    return Array.from(this.users.values()).find(
-      (user) => user.username === username,
-    );
-  }
-
-  async createUser(insertUser: InsertUser): Promise<User> {
-    const id = randomUUID();
-    const user: User = { ...insertUser, id };
-    this.users.set(id, user);
-    return user;
-  }
-
-  async updateUser(id: string, data: Partial<User>): Promise<User | undefined> {
-    const user = this.users.get(id);
-    if (!user) return undefined;
-    const updated = { ...user, ...data };
-    this.users.set(id, updated);
-    return updated;
-  }
-
-  async getAllBuses(): Promise<Bus[]> {
-    return Array.from(this.buses.values());
-  }
-
-  async getBus(id: string): Promise<Bus | undefined> {
-    return this.buses.get(id);
-  }
-
-  async createBus(insertBus: InsertBus): Promise<Bus> {
-    const id = randomUUID();
-    const bus: Bus = { ...insertBus, id };
-    this.buses.set(id, bus);
-    return bus;
-  }
-
-  async updateBus(id: string, data: Partial<Bus>): Promise<Bus | undefined> {
-    const bus = this.buses.get(id);
-    if (!bus) return undefined;
-    const updated = { ...bus, ...data };
-    this.buses.set(id, updated);
-    return updated;
-  }
-
-  async getAllBusSchedules(dayOfWeek?: number): Promise<BusSchedule[]> {
-    const schedules = Array.from(this.busSchedules.values());
-    if (dayOfWeek !== undefined) {
-      return schedules.filter((s) => s.dayOfWeek === dayOfWeek);
+    for (const event of eventsData) {
+      await this.createAcademicEvent(event);
     }
-    return schedules;
-  }
 
-  async getBusSchedule(id: string): Promise<BusSchedule | undefined> {
-    return this.busSchedules.get(id);
-  }
-
-  async createBusSchedule(insertSchedule: InsertBusSchedule): Promise<BusSchedule> {
-    const id = randomUUID();
-    const schedule: BusSchedule = { ...insertSchedule, id };
-    this.busSchedules.set(id, schedule);
-    return schedule;
-  }
-
-  async getUserSchedules(userId?: string): Promise<UserSchedule[]> {
-    const schedules = Array.from(this.userSchedules.values());
-    if (userId) {
-      return schedules.filter((s) => s.userId === userId);
-    }
-    return schedules;
-  }
-
-  async getUserSchedule(id: string): Promise<UserSchedule | undefined> {
-    return this.userSchedules.get(id);
-  }
-
-  async createUserSchedule(insertSchedule: InsertUserSchedule): Promise<UserSchedule> {
-    const id = randomUUID();
-    const schedule: UserSchedule = { ...insertSchedule, id };
-    this.userSchedules.set(id, schedule);
-    return schedule;
-  }
-
-  async deleteUserSchedule(id: string): Promise<boolean> {
-    return this.userSchedules.delete(id);
-  }
-
-  async getAllFeedbacks(userId?: string): Promise<Feedback[]> {
-    const feedbacks = Array.from(this.feedbacks.values());
-    if (userId) {
-      return feedbacks.filter((f) => f.userId === userId);
-    }
-    return feedbacks;
-  }
-
-  async getFeedback(id: string): Promise<Feedback | undefined> {
-    return this.feedbacks.get(id);
-  }
-
-  async createFeedback(insertFeedback: InsertFeedback): Promise<Feedback> {
-    const id = randomUUID();
-    const feedback: Feedback = { 
-      ...insertFeedback, 
-      id,
-      createdAt: new Date(),
-    };
-    this.feedbacks.set(id, feedback);
-    return feedback;
-  }
-
-  async updateFeedback(id: string, data: Partial<Feedback>): Promise<Feedback | undefined> {
-    const feedback = this.feedbacks.get(id);
-    if (!feedback) return undefined;
-    const updated = { ...feedback, ...data };
-    this.feedbacks.set(id, updated);
-    return updated;
-  }
-
-  async getAllAcademicEvents(): Promise<AcademicEvent[]> {
-    return Array.from(this.academicEvents.values());
-  }
-
-  async getAcademicEvent(id: string): Promise<AcademicEvent | undefined> {
-    return this.academicEvents.get(id);
-  }
-
-  async createAcademicEvent(insertEvent: InsertAcademicEvent): Promise<AcademicEvent> {
-    const id = randomUUID();
-    const event: AcademicEvent = { ...insertEvent, id };
-    this.academicEvents.set(id, event);
-    return event;
-  }
-
-  async updateAcademicEvent(id: string, data: Partial<AcademicEvent>): Promise<AcademicEvent | undefined> {
-    const event = this.academicEvents.get(id);
-    if (!event) return undefined;
-    const updated = { ...event, ...data };
-    this.academicEvents.set(id, updated);
-    return updated;
-  }
-
-  async getAllContacts(): Promise<Contact[]> {
-    return Array.from(this.contacts.values());
-  }
-
-  async getContact(id: string): Promise<Contact | undefined> {
-    return this.contacts.get(id);
-  }
-
-  async createContact(insertContact: InsertContact): Promise<Contact> {
-    const id = randomUUID();
-    const contact: Contact = { ...insertContact, id };
-    this.contacts.set(id, contact);
-    return contact;
+    console.log("Database seeded with initial data");
   }
 }
 
-export const storage = new MemStorage();
+export const storage = new DatabaseStorage();

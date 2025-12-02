@@ -23,7 +23,8 @@ import {
   CalendarDays, 
   MessageSquare, 
   User,
-  Bus
+  Bus,
+  MapPin
 } from "lucide-react";
 import NotFound from "@/pages/not-found";
 import Beranda from "@/pages/beranda";
@@ -31,9 +32,11 @@ import JadwalSaya from "@/pages/jadwal-saya";
 import Kalender from "@/pages/kalender";
 import Feedback from "@/pages/feedback";
 import Profile from "@/pages/profile";
+import Tracking from "@/pages/tracking";
 
 const NAV_ITEMS = [
   { path: "/", label: "Beranda", icon: Home },
+  { path: "/tracking", label: "Tracking", icon: MapPin },
   { path: "/jadwal-saya", label: "Jadwal Saya", icon: Calendar },
   { path: "/kalender", label: "Kalender", icon: CalendarDays },
   { path: "/feedback", label: "Feedback", icon: MessageSquare },
@@ -123,6 +126,7 @@ function Router() {
   return (
     <Switch>
       <Route path="/" component={Beranda} />
+      <Route path="/tracking" component={Tracking} />
       <Route path="/jadwal-saya" component={JadwalSaya} />
       <Route path="/kalender" component={Kalender} />
       <Route path="/feedback" component={Feedback} />
