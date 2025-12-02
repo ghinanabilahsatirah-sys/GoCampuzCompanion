@@ -50,6 +50,10 @@ export interface IStorage {
 
 export class DatabaseStorage implements IStorage {
   async getUser(id: string): Promise<User | undefined> {
+    if (id === "current-user") {
+      const [user] = await db.select().from(users).where(eq(users.username, "mahasiswa"));
+      return user || undefined;
+    }
     const [user] = await db.select().from(users).where(eq(users.id, id));
     return user || undefined;
   }
@@ -65,7 +69,13 @@ export class DatabaseStorage implements IStorage {
   }
 
   async updateUser(id: string, data: Partial<User>): Promise<User | undefined> {
-    const [user] = await db.update(users).set(data).where(eq(users.id, id)).returning();
+    const actualId = id === "current-user" 
+      ? (await this.getUser("current-user"))?.id 
+      : id;
+    
+    if (!actualId) return undefined;
+    
+    const [user] = await db.update(users).set(data).where(eq(users.id, actualId)).returning();
     return user || undefined;
   }
 

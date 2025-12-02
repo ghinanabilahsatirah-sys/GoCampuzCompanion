@@ -194,8 +194,9 @@ export default function Profile() {
   const [tempValues, setTempValues] = useState<Record<string, string>>({});
   const [profilePhoto, setProfilePhoto] = useState<string | null>(null);
 
-  const { data: user, isLoading } = useQuery<UserType>({
+  const { data: user, isLoading, refetch } = useQuery<UserType>({
     queryKey: ["/api/profile"],
+    retry: 3,
   });
 
   const updateMutation = useMutation({
@@ -207,6 +208,7 @@ export default function Profile() {
       queryClient.invalidateQueries({ queryKey: ["/api/profile"] });
       setEditingField(null);
       setTempValues({});
+      refetch();
       toast({
         title: "Profil Diperbarui",
         description: "Perubahan berhasil disimpan.",
